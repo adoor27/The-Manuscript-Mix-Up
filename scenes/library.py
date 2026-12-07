@@ -102,9 +102,6 @@ class RoomScene(Scene):
             return True
         rooms = self.game.rooms
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_TAB:
-                self.travel((self.index + 1) % len(rooms))
-                return True
             if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(rooms):
                 self.travel(event.key - pygame.K_1)
                 return True

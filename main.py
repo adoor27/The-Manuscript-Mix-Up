@@ -13,7 +13,7 @@ from ui.text import load_font
 class Game:
     def __init__(self):
         pygame.init()
-        self.screen = pygame.display.set_mode((S.WIDTH, S.HEIGHT))
+        self.screen = pygame.display.set_mode((S.WIDTH, S.HEIGHT), pygame.SCALED)
         pygame.display.set_caption(S.TITLE)
         self.clock = pygame.time.Clock()
         self.fonts = {
@@ -56,6 +56,8 @@ class Game:
                 elif (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
                       and not getattr(self.scene, "menu_open", False)):
                     self.running = False  # Esc quits, unless it is closing the Move menu
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+                    pygame.display.toggle_fullscreen()  # Tab: fullscreen on/off
                 else:
                     self.scene.handle_event(event)
             self.scene.update(dt)
