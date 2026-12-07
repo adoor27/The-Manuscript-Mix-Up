@@ -1,23 +1,12 @@
 {
-  "room_name": "The Return Room",
-  "intro": "The head librarian has vanished, leaving only clue cards behind. Return every book to its proper shelf.",
+  "type": "shelving",
+  "room_name": "The Reading Room",
+  "intro": "The shelves are bare. Find the missing books, then shelve each one where it belongs.",
   "slots": [
     {"id": "mystery",    "label": "Mystery"},
     {"id": "myth",       "label": "Myth"},
     {"id": "memoir",     "label": "Memoir"},
     {"id": "manual",     "label": "Manual"},
     {"id": "miscellany", "label": "Miscellany"}
-  ],
-  "books": [
-    {"id": "b1", "title": "The Vanishing Hour", "color": [110, 44, 56], "slot": "mystery",
-     "clue": "I keep my secrets until the final chapter. Find the shelf where every story hides a culprit."},
-    {"id": "b2", "title": "Gods of the Salt Sea", "color": [38, 82, 104], "slot": "myth",
-     "clue": "Zeus would feel at home beside me. I am older than any single author."},
-    {"id": "b3", "title": "A Life in Margins", "color": [64, 92, 60], "slot": "memoir",
-     "clue": "I am written by the very person who lived me."},
-    {"id": "b4", "title": "How to Mend a Clock", "color": [96, 76, 40], "slot": "manual",
-     "clue": "Follow my steps in order and nothing will break."},
-    {"id": "b5", "title": "Pooch in Shoes", "color": [84, 58, 98], "slot": "miscellany",
-     "clue": "I belong nowhere in particular, so the shelf that takes a bit of everything must be mine."}
   ]
 }
