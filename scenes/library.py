@@ -8,7 +8,7 @@ import pygame
 import settings as S
 from scenes.base import Scene
 from ui.button import Button
-from ui.text import draw_wrapped
+from ui.text import draw_wrapped, load_font
 
 GAP = 20
 SHELF_Y, SLOT_H = 95, 190
@@ -48,7 +48,12 @@ class RoomScene(Scene):
         self.intro = data["intro"]
         self.selected: Book | None = None
         self.message, self.message_color, self.message_timer = "", S.PAPER, 0.0
-        self._nav = None
+        self.menu_open = False
+        self.move_button = Button("Move", (S.WIDTH - 125, 36), game.fonts["small"],
+                                  size=(130, 40), on_click=self.open_menu)
+        self.back_button = Button("Back", (S.WIDTH // 2, 540), game.fonts["small"],
+                                  size=(160, 40), on_click=self.close_menu)
+        self.big_font = load_font(56, bold=True)
 
     # ---------- helpers ----------
     def say(self, text, color=S.PAPER, seconds=3.0):
@@ -65,17 +70,28 @@ class RoomScene(Scene):
             x += INV_W + GAP
         return inv
 
-    def nav_buttons(self):
-        """One button per other room, right-aligned along the top (built on first use)."""
-        if self._nav is None:
-            self._nav, x = [], S.WIDTH - 60
-            for room in reversed([r for r in self.game.rooms if r is not self]):
-                x -= 220
-                self._nav.append(Button(room.room_name, (x + 110, 36), self.game.fonts["small"],
-                                        size=(220, 40),
-                                        on_click=lambda i=room.index: self.game.go_to_room(i)))
-                x -= 10
-        return self._nav
+    # ---------- Move menu ----------
+    def open_menu(self):
+        self.menu_open = True
+
+    def close_menu(self):
+        self.menu_open = False
+
+    def travel(self, index):
+        self.menu_open = False
+        if index != self.index:
+            self.game.go_to_room(index)
+
+    def menu_cards(self):
+        """Screen rectangle of each room's card in the Move menu."""
+        n = len(self.game.rooms)
+        w = min(260, (S.WIDTH - 120 - (n - 1) * 24) // n)
+        x = (S.WIDTH - (n * w + (n - 1) * 24)) // 2
+        return [pygame.Rect(x + i * (w + 24), 215, w, 210) for i in range(n)]
+
+    def status_text(self):
+        """Short line shown on this room's card in the Move menu."""
+        return ""
 
     # ---------- events / update ----------
     def handle_event(self, event):
@@ -87,16 +103,28 @@ class RoomScene(Scene):
         rooms = self.game.rooms
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_TAB:
-                self.game.go_to_room((self.index + 1) % len(rooms))
+                self.travel((self.index + 1) % len(rooms))
                 return True
             if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(rooms):
-                self.game.go_to_room(event.key - pygame.K_1)
+                self.travel(event.key - pygame.K_1)
+                return True
+            if event.key == pygame.K_m:
+                self.menu_open = not self.menu_open
+                return True
+            if event.key == pygame.K_ESCAPE and self.menu_open:
+                self.menu_open = False
                 return True
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            for button in self.nav_buttons():
-                if button.handle_event(event):
-                    return True
-        return False
+            if self.menu_open:
+                for i, card in enumerate(self.menu_cards()):
+                    if card.collidepoint(event.pos):
+                        self.travel(i)
+                        return True
+                self.back_button.handle_event(event)
+                return True
+            if self.move_button.handle_event(event):
+                return True
+        return self.menu_open  # while the menu is open it blocks everything else
 
     def update(self, dt):
         if self.message_timer > 0:
@@ -124,6 +152,32 @@ class RoomScene(Scene):
     def draw_body(self, surface):
         """The middle of the screen. Each room type draws its own."""
 
+    def draw_menu(self, surface):
+        """Phoenix Wright style 'Where to?' screen: one card per room."""
+        fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
+        overlay = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
+        overlay.fill((10, 8, 14, 225))
+        surface.blit(overlay, (0, 0))
+        title = fonts["title"].render("Where to?", True, S.ACCENT)
+        surface.blit(title, title.get_rect(center=(S.WIDTH // 2, 150)))
+        for i, card in enumerate(self.menu_cards()):
+            room, here = self.game.rooms[i], i == self.index
+            hover = card.collidepoint(mouse) and not here
+            border = S.ACCENT if hover else (S.GOOD if here else S.SHELF)
+            pygame.draw.rect(surface, S.SHELF if hover else S.PANEL, card, border_radius=8)
+            pygame.draw.rect(surface, border, card, 4, border_radius=8)
+            num = self.big_font.render(str(i + 1), True, S.ACCENT)
+            surface.blit(num, num.get_rect(center=(card.centerx, card.y + 52)))
+            draw_wrapped(surface, room.room_name, fonts["body"], S.PAPER,
+                         pygame.Rect(card.x + 14, card.y + 100, card.w - 28, 60), align="center")
+            draw_wrapped(surface, "You are here" if here else room.status_text(),
+                         fonts["small"], S.GOOD if here else S.PAPER,
+                         pygame.Rect(card.x + 14, card.y + 168, card.w - 28, 30), align="center")
+        hint = fonts["small"].render(
+            "Click a room, press its number, or press Esc to go back.", True, S.PAPER)
+        surface.blit(hint, hint.get_rect(center=(S.WIDTH // 2, 470)))
+        self.back_button.draw(surface)
+
     def draw(self, surface):
         fonts = self.game.fonts
         surface.fill(S.BG)
@@ -136,8 +190,9 @@ class RoomScene(Scene):
             msg = fonts["body"].render(self.message, True, self.message_color)
             surface.blit(msg, (S.WIDTH // 2 - msg.get_width() // 2, 462))
         self.draw_inventory(surface)
-        for button in self.nav_buttons():
-            button.draw(surface)
+        self.move_button.draw(surface)
+        if self.menu_open:
+            self.draw_menu(surface)
 
         if self.game.won:
             overlay = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
@@ -166,6 +221,10 @@ class ShelvingRoom(RoomScene):
         ]
         self.check_button = Button("Check", (S.WIDTH - 150, 492), game.fonts["small"],
                                    size=(180, 40), on_click=self.check)
+
+    def status_text(self):
+        shelved = sum(b.state == "shelf" for b in self.game.books)
+        return f"{shelved} of {len(self.game.books)} books shelved"
 
     # ---------- logic ----------
     def return_to_inventory(self, book):
@@ -262,6 +321,10 @@ class CollectRoom(RoomScene):
                         found_in=index)
             book.rect = pygame.Rect(*b["pos"], ROOM_BOOK_W, ROOM_BOOK_H)
             game.books.append(book)
+
+    def status_text(self):
+        n = len(self.room_books())
+        return f"{n} book{'s' if n != 1 else ''} to find" if n else "Nothing left to find"
 
     def room_books(self):
         return [b for b in self.game.books if b.state == "room" and b.found_in == self.index]

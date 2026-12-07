@@ -53,8 +53,9 @@ class Game:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.running = False
-                elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                    self.running = False
+                elif (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+                      and not getattr(self.scene, "menu_open", False)):
+                    self.running = False  # Esc quits, unless it is closing the Move menu
                 else:
                     self.scene.handle_event(event)
             self.scene.update(dt)

@@ -21,4 +21,4 @@ GOOD = (140, 190, 130)
 BAD = (214, 100, 96)
 
 # Room data files, in the order the rooms are numbered
-ROOM_FILES = ["room1.json", "room2.json"]
+ROOM_FILES = ["room1.json", "room2.json", "room3.json"]
