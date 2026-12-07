@@ -4,7 +4,7 @@ import sys
 import pygame
 
 import settings as S
-from scenes.library import LibraryScene
+from scenes.title import TitleScreen
 from ui.text import load_font
 
 
@@ -21,7 +21,7 @@ class Game:
         }
         self.running = True
         self.scene = None
-        self.change_scene(LibraryScene(self, S.DATA_DIR / "room1.json"))
+        self.change_scene(TitleScreen(self))
 
     def change_scene(self, scene):
         """Swap the active scene."""
