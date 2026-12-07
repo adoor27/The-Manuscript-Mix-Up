@@ -1,0 +1,22 @@
+{
+  "type": "collect",
+  "room_name": "The Rare Books Room",
+  "intro": "Empty display cases glint in the dim light. Three books have been left out.",
+  "description": "Soft light falls on cases that should be locked. Three books are sitting out in the open.",
+  "furniture": [
+    {"label": "Reading lectern", "rect": [60, 115, 260, 185]},
+    {"label": "Glass case",      "rect": [370, 115, 260, 185]},
+    {"label": "Display stand",   "rect": [680, 115, 260, 185]}
+  ],
+  "books": [
+    {"id": "b1", "title": "The Vanishing Hour", "color": [110, 44, 56], "slot": "mystery",
+     "pos": [135, 130],
+     "clue": "I keep my secrets until the final chapter. Find the shelf where every story hides a culprit."},
+    {"id": "b2", "title": "Gods of the Salt Sea", "color": [38, 82, 104], "slot": "myth",
+     "pos": [445, 130],
+     "clue": "Zeus would feel at home beside me. I am older than any single author."},
+    {"id": "b3", "title": "A Life in Margins", "color": [64, 92, 60], "slot": "memoir",
+     "pos": [755, 130],
+     "clue": "I am written by the very person who lived me."}
+  ]
+}
