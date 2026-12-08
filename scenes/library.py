@@ -11,10 +11,25 @@ from ui.button import Button
 from ui.text import draw_wrapped, load_font
 
 GAP = 20
-SHELF_Y, SLOT_H = 95, 190
-CLUE_RECT = pygame.Rect(60, 335, S.WIDTH - 120, 120)
-INV_Y, INV_W, INV_H = 520, 140, 140          # inventory bar
-ROOM_BOOK_W, ROOM_BOOK_H = 110, 130          # books lying around in a room
+SHELF_Y, SLOT_H = 130, 210                   # Reading Room shelf slots
+ROOM_BOOK_W, ROOM_BOOK_H = 110, 130          # books lying around in a collect room
+DIALOGUE_BOX = pygame.Rect(40, 490, S.WIDTH - 80, 190)
+
+_IMAGES = {}
+
+
+def load_image(name, size):
+    """Load assets/furniture/<name> scaled to size (cached). Returns None if there is none."""
+    key = (name, size)
+    if key not in _IMAGES:
+        path = S.ASSETS_DIR / "furniture" / name if name else None
+        image = None
+        if path is not None and path.exists():
+            image = pygame.image.load(str(path)).convert_alpha()
+            if image.get_size() != size:
+                image = pygame.transform.smoothscale(image, size)
+        _IMAGES[key] = image
+    return _IMAGES[key]
 
 
 @dataclass
@@ -39,59 +54,85 @@ class Slot:
 
 
 class RoomScene(Scene):
-    """Shared by every room: header, inventory bar, room navigation, messages, win screen."""
+    """Shared by every room: header, dialogue box, Move and Inventory screens, win screen."""
 
     def __init__(self, game, data, index):
         super().__init__(game)
         self.index = index
         self.room_name = data["room_name"]
         self.intro = data["intro"]
-        self.selected: Book | None = None
+        self.background = self.load_background(data.get("background"))
+        self.selected: Book | None = None         # the book you are holding
         self.message, self.message_color, self.message_timer = "", S.PAPER, 0.0
-        self.menu_open = False
-        self.move_button = Button("Move", (S.WIDTH - 125, 36), game.fonts["small"],
-                                  size=(130, 40), on_click=self.open_menu)
-        self.back_button = Button("Back", (S.WIDTH // 2, 540), game.fonts["small"],
-                                  size=(160, 40), on_click=self.close_menu)
+        self.overlay = None                       # None, "move" or "inventory"
+
+        small = game.fonts["small"]
+        self.move_button = Button("Move", (S.WIDTH - 115, 36), small, size=(110, 40),
+                                  on_click=lambda: self.set_overlay("move"))
+        self.inventory_button = Button("Inventory", (S.WIDTH - 255, 36), small, size=(150, 40),
+                                       on_click=lambda: self.set_overlay("inventory"))
+        self.back_button = Button("Back", (S.WIDTH // 2, 590), small, size=(160, 40),
+                                  on_click=lambda: self.set_overlay(None))
         self.big_font = load_font(56, bold=True)
 
+    @property
+    def menu_open(self):
+        """True while the Move or Inventory screen is showing (main.py uses this for Esc)."""
+        return self.overlay is not None
+
     # ---------- helpers ----------
-    def say(self, text, color=S.PAPER, seconds=3.0):
+    def load_background(self, filename):
+        """Load assets/backgrounds/<filename>, or return None to use the plain color."""
+        path = S.ASSETS_DIR / "backgrounds" / filename if filename else None
+        if path is None or not path.exists():
+            return None
+        image = pygame.image.load(str(path)).convert()
+        if image.get_size() != (S.WIDTH, S.HEIGHT):
+            image = pygame.transform.smoothscale(image, (S.WIDTH, S.HEIGHT))
+        return image
+
+    def say(self, text, color=S.PAPER, seconds=3.5):
         self.message, self.message_color, self.message_timer = text, color, seconds
+
+    def set_overlay(self, name):
+        self.overlay = name
 
     def inventory(self):
         return [b for b in self.game.books if b.state == "inventory"]
 
-    def layout_inventory(self):
-        inv = self.inventory()
-        x = (S.WIDTH - (len(inv) * INV_W + max(len(inv) - 1, 0) * GAP)) // 2
-        for book in inv:
-            book.rect = pygame.Rect(x, INV_Y, INV_W, INV_H)
-            x += INV_W + GAP
-        return inv
-
-    # ---------- Move menu ----------
-    def open_menu(self):
-        self.menu_open = True
-
-    def close_menu(self):
-        self.menu_open = False
-
     def travel(self, index):
-        self.menu_open = False
+        self.overlay = None
         if index != self.index:
             self.game.go_to_room(index)
 
     def menu_cards(self):
-        """Screen rectangle of each room's card in the Move menu."""
+        """Screen rectangle of each room's card on the Move screen."""
         n = len(self.game.rooms)
         w = min(260, (S.WIDTH - 120 - (n - 1) * 24) // n)
         x = (S.WIDTH - (n * w + (n - 1) * 24)) // 2
         return [pygame.Rect(x + i * (w + 24), 215, w, 210) for i in range(n)]
 
+    def inventory_cards(self):
+        """(book, rectangle) for each book on the Inventory screen."""
+        inv = self.inventory()
+        w, h = 150, 190
+        x = (S.WIDTH - (len(inv) * w + max(len(inv) - 1, 0) * GAP)) // 2
+        return [(book, pygame.Rect(x + i * (w + GAP), 160, w, h)) for i, book in enumerate(inv)]
+
+    # Subclasses override these
     def status_text(self):
-        """Short line shown on this room's card in the Move menu."""
+        """Short line on this room's card on the Move screen."""
         return ""
+
+    def inventory_hint(self):
+        return "Hover over a book to read its clue."
+
+    def on_inventory_click(self, book):
+        pass
+
+    def dialogue(self):
+        """(speaker tag, text, color) for the dialogue box when no message is showing."""
+        return "", "", S.PAPER
 
     # ---------- events / update ----------
     def handle_event(self, event):
@@ -106,22 +147,32 @@ class RoomScene(Scene):
                 self.travel(event.key - pygame.K_1)
                 return True
             if event.key == pygame.K_m:
-                self.menu_open = not self.menu_open
+                self.overlay = None if self.overlay == "move" else "move"
                 return True
-            if event.key == pygame.K_ESCAPE and self.menu_open:
-                self.menu_open = False
+            if event.key == pygame.K_i:
+                self.overlay = None if self.overlay == "inventory" else "inventory"
+                return True
+            if event.key == pygame.K_ESCAPE and self.overlay:
+                self.overlay = None
                 return True
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.menu_open:
+            if self.overlay == "move":
                 for i, card in enumerate(self.menu_cards()):
                     if card.collidepoint(event.pos):
                         self.travel(i)
                         return True
                 self.back_button.handle_event(event)
                 return True
-            if self.move_button.handle_event(event):
+            if self.overlay == "inventory":
+                for book, rect in self.inventory_cards():
+                    if rect.collidepoint(event.pos):
+                        self.on_inventory_click(book)
+                        return True
+                self.back_button.handle_event(event)
                 return True
-        return self.menu_open  # while the menu is open it blocks everything else
+            if self.move_button.handle_event(event) or self.inventory_button.handle_event(event):
+                return True
+        return self.overlay is not None  # an open screen blocks everything else
 
     def update(self, dt):
         if self.message_timer > 0:
@@ -136,25 +187,35 @@ class RoomScene(Scene):
         draw_wrapped(surface, book.title, self.game.fonts["small"], S.PAPER,
                      rect.inflate(-20, -20), align="center")
 
-    def draw_inventory(self, surface):
-        small = self.game.fonts["small"]
-        surface.blit(small.render("Inventory", True, S.PAPER), (60, INV_Y - 28))
-        inv = self.layout_inventory()
-        if not inv:
-            surface.blit(small.render("Empty", True, S.PAPER), (60, INV_Y + 8))
-        for book in inv:
-            raised = book is self.selected
-            self.draw_book(surface, book, book.rect.move(0, -12) if raised else book.rect, raised)
-
     def draw_body(self, surface):
-        """The middle of the screen. Each room type draws its own."""
+        """The stage: everything between the header and the dialogue box."""
 
-    def draw_menu(self, surface):
-        """Phoenix Wright style 'Where to?' screen: one card per room."""
-        fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
+    def draw_dialogue(self, surface):
+        """Visual-novel style text box along the bottom of the screen."""
+        fonts, box = self.game.fonts, DIALOGUE_BOX
+        speaker, text, color = ("", self.message, self.message_color) if self.message \
+            else self.dialogue()
+        panel = pygame.Surface((box.w, box.h), pygame.SRCALPHA)
+        pygame.draw.rect(panel, (14, 11, 18, 225), pygame.Rect(0, 0, box.w, box.h), border_radius=10)
+        surface.blit(panel, box.topleft)
+        pygame.draw.rect(surface, S.ACCENT, box, 3, border_radius=10)
+        if speaker:
+            label = fonts["small"].render(speaker, True, S.INK)
+            tag = pygame.Rect(box.x + 24, box.y - 18, label.get_width() + 28, 34)
+            pygame.draw.rect(surface, S.ACCENT, tag, border_radius=6)
+            surface.blit(label, (tag.x + 14, tag.y + (34 - label.get_height()) // 2))
+        draw_wrapped(surface, text, fonts["body"], color,
+                     pygame.Rect(box.x + 30, box.y + 28, box.w - 60, box.h - 44))
+
+    def dim(self, surface):
         overlay = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
         overlay.fill((10, 8, 14, 225))
         surface.blit(overlay, (0, 0))
+
+    def draw_move_screen(self, surface):
+        """Phoenix Wright style 'Where to?' screen: one card per room."""
+        fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
+        self.dim(surface)
         title = fonts["title"].render("Where to?", True, S.ACCENT)
         surface.blit(title, title.get_rect(center=(S.WIDTH // 2, 150)))
         for i, card in enumerate(self.menu_cards()):
@@ -175,26 +236,60 @@ class RoomScene(Scene):
         surface.blit(hint, hint.get_rect(center=(S.WIDTH // 2, 470)))
         self.back_button.draw(surface)
 
+    def draw_inventory_screen(self, surface):
+        """Your books as cards. Hover to read a clue; in the Reading Room, click to hold one."""
+        fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
+        self.dim(surface)
+        title = fonts["title"].render("Inventory", True, S.ACCENT)
+        surface.blit(title, title.get_rect(center=(S.WIDTH // 2, 105)))
+        hovered = None
+        for book, rect in self.inventory_cards():
+            over = rect.collidepoint(mouse)
+            hovered = book if over else hovered
+            self.draw_book(surface, book, rect, highlight=over or book is self.selected)
+            if book is self.selected:
+                tag = fonts["small"].render("Holding", True, S.ACCENT)
+                surface.blit(tag, tag.get_rect(center=(rect.centerx, rect.bottom + 16)))
+
+        panel = pygame.Rect(60, 390, S.WIDTH - 120, 120)
+        pygame.draw.rect(surface, S.PAPER, panel, border_radius=4)
+        inner = panel.inflate(-30, -24)
+        if hovered:
+            surface.blit(fonts["body"].render(hovered.title, True, S.INK), inner.topleft)
+            draw_wrapped(surface, f"\u201c{hovered.clue}\u201d", fonts["body"], S.INK,
+                         pygame.Rect(inner.x, inner.y + 30, inner.w, inner.h - 30))
+        elif self.inventory():
+            draw_wrapped(surface, self.inventory_hint(), fonts["body"], S.INK, inner)
+        else:
+            draw_wrapped(surface, "Your inventory is empty. Search the other rooms "
+                         "for the missing books.", fonts["body"], S.INK, inner)
+        hint = fonts["small"].render("Press I or Esc to close.", True, S.PAPER)
+        surface.blit(hint, hint.get_rect(center=(S.WIDTH // 2, 540)))
+        self.back_button.draw(surface)
+
     def draw(self, surface):
         fonts = self.game.fonts
-        surface.fill(S.BG)
+        if self.background:
+            surface.blit(self.background, (0, 0))
+        else:
+            surface.fill(S.BG)
         surface.blit(fonts["title"].render(self.room_name, True, S.ACCENT), (60, 20))
         draw_wrapped(surface, self.intro, fonts["small"], S.PAPER,
                      pygame.Rect(60, 62, S.WIDTH - 120, 24))
-        self.draw_body(surface)
 
-        if self.message:
-            msg = fonts["body"].render(self.message, True, self.message_color)
-            surface.blit(msg, (S.WIDTH // 2 - msg.get_width() // 2, 462))
-        self.draw_inventory(surface)
+        self.draw_body(surface)
+        self.draw_dialogue(surface)
+        self.inventory_button.text = f"Inventory ({len(self.inventory())})"
         self.move_button.draw(surface)
-        if self.menu_open:
-            self.draw_menu(surface)
+        self.inventory_button.draw(surface)
+
+        if self.overlay == "move":
+            self.draw_move_screen(surface)
+        elif self.overlay == "inventory":
+            self.draw_inventory_screen(surface)
 
         if self.game.won:
-            overlay = pygame.Surface((S.WIDTH, S.HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 190))
-            surface.blit(overlay, (0, 0))
+            self.dim(surface)
             for text, font, color, y in [
                 ("Every book is home.", fonts["title"], S.ACCENT, 290),
                 ("Press R to play again or ESC to quit.", fonts["body"], S.PAPER, 350),
@@ -204,7 +299,7 @@ class RoomScene(Scene):
 
 
 class ShelvingRoom(RoomScene):
-    """The Reading Room: select a book from your inventory, shelve it, press Check."""
+    """The Reading Room: hold a book from your inventory, click a shelf, then press Check."""
 
     def __init__(self, game, data, index):
         super().__init__(game, data, index)
@@ -216,14 +311,22 @@ class ShelvingRoom(RoomScene):
                  pygame.Rect(start_x + i * (slot_w + GAP), SHELF_Y, slot_w, SLOT_H))
             for i, s in enumerate(data["slots"])
         ]
-        self.check_button = Button("Check", (S.WIDTH - 150, 492), game.fonts["small"],
-                                   size=(180, 40), on_click=self.check)
+        self.slot_image = load_image(data.get("slot_image"), (slot_w, SLOT_H))
+        self.check_button = Button("Check", (S.WIDTH // 2, 430), game.fonts["small"],
+                                   size=(200, 44), on_click=self.check)
 
+    # ---------- logic ----------
     def status_text(self):
         shelved = sum(b.state == "shelf" for b in self.game.books)
         return f"{shelved} of {len(self.game.books)} books shelved"
 
-    # ---------- logic ----------
+    def inventory_hint(self):
+        return "Click a book to hold it, then click a shelf to place it."
+
+    def on_inventory_click(self, book):
+        self.selected = None if self.selected is book else book
+        self.overlay = None
+
     def return_to_inventory(self, book):
         for slot in self.slots:
             if slot.book is book:
@@ -254,7 +357,17 @@ class ShelvingRoom(RoomScene):
                 self.game.won = True
             else:
                 self.say(f"{correct} of {len(books)} books are in the right place. "
-                         "Keep trying.", S.ACCENT, 4.0)
+                         "Keep trying.", S.ACCENT, 4.5)
+
+    def dialogue(self):
+        if self.selected:
+            return self.selected.title, f"\u201c{self.selected.clue}\u201d", S.PAPER
+        if any(b.state != "room" for b in self.game.books):
+            return "", ("Open the inventory to hold a book, then click a shelf to place it. "
+                        "Click a shelved book to pick it back up. Press Check when every "
+                        "book is shelved."), S.PAPER
+        return "", ("The shelves are empty. The missing books must be somewhere else "
+                    "in the library."), S.PAPER
 
     # ---------- events ----------
     def handle_event(self, event):
@@ -264,10 +377,6 @@ class ShelvingRoom(RoomScene):
             return False
         if self.check_button.handle_event(event):
             return True
-        for book in self.layout_inventory():
-            if book.rect.collidepoint(event.pos):
-                self.selected = None if self.selected is book else book
-                return True
         for slot in self.slots:
             if slot.rect.collidepoint(event.pos):
                 if self.selected:
@@ -283,26 +392,18 @@ class ShelvingRoom(RoomScene):
         fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
         for slot in self.slots:
             hover = self.selected and slot.rect.collidepoint(mouse)
-            pygame.draw.rect(surface, S.SHELF_DARK, slot.rect, border_radius=6)
-            pygame.draw.rect(surface, S.ACCENT if hover else S.SHELF, slot.rect, 4, border_radius=6)
+            if self.slot_image:
+                surface.blit(self.slot_image, slot.rect.topleft)
+                if hover:
+                    pygame.draw.rect(surface, S.ACCENT, slot.rect, 4, border_radius=6)
+            else:
+                pygame.draw.rect(surface, S.SHELF_DARK, slot.rect, border_radius=6)
+                pygame.draw.rect(surface, S.ACCENT if hover else S.SHELF, slot.rect, 4, border_radius=6)
             if slot.book:
                 slot.book.rect = slot.rect.inflate(-24, -24)
                 self.draw_book(surface, slot.book, slot.book.rect)
             label = fonts["small"].render(slot.label, True, S.ACCENT)
             surface.blit(label, (slot.rect.centerx - label.get_width() // 2, slot.rect.bottom + 8))
-
-        pygame.draw.rect(surface, S.PAPER, CLUE_RECT, border_radius=4)
-        inner = CLUE_RECT.inflate(-30, -24)
-        if self.selected:
-            surface.blit(fonts["body"].render(self.selected.title, True, S.INK), inner.topleft)
-            draw_wrapped(surface, f"\u201c{self.selected.clue}\u201d", fonts["body"], S.INK,
-                         pygame.Rect(inner.x, inner.y + 32, inner.w, inner.h - 32))
-        elif any(b.state != "room" for b in self.game.books):
-            draw_wrapped(surface, "Select a book from your inventory to read its clue card. "
-                         "Click a shelved book to pick it back up.", fonts["body"], S.INK, inner)
-        else:
-            draw_wrapped(surface, "Your inventory is empty. Search the other rooms "
-                         "for the missing books.", fonts["body"], S.INK, inner)
         self.check_button.draw(surface)
 
 
@@ -312,7 +413,9 @@ class CollectRoom(RoomScene):
     def __init__(self, game, data, index):
         super().__init__(game, data, index)
         self.description = data["description"]
-        self.furniture = [(f["label"], pygame.Rect(*f["rect"])) for f in data["furniture"]]
+        self.furniture = [(f["label"], pygame.Rect(*f["rect"]),
+                           load_image(f.get("image"), (f["rect"][2], f["rect"][3])))
+                          for f in data["furniture"]]
         for b in data["books"]:
             book = Book(b["id"], b["title"], tuple(b["color"]), b["slot"], b["clue"],
                         found_in=index)
@@ -325,6 +428,11 @@ class CollectRoom(RoomScene):
 
     def room_books(self):
         return [b for b in self.game.books if b.state == "room" and b.found_in == self.index]
+
+    def dialogue(self):
+        hint = ("Click a book to pick it up." if self.room_books()
+                else "You've taken everything from this room.")
+        return "", f"{self.description}\n{hint}", S.PAPER
 
     def handle_event(self, event):
         if super().handle_event(event):
@@ -339,17 +447,13 @@ class CollectRoom(RoomScene):
 
     def draw_body(self, surface):
         fonts, mouse = self.game.fonts, pygame.mouse.get_pos()
-        for label, rect in self.furniture:
-            pygame.draw.rect(surface, S.SHELF_DARK, rect, border_radius=6)
-            pygame.draw.rect(surface, S.SHELF, rect, 4, border_radius=6)
+        for label, rect, image in self.furniture:
+            if image:
+                surface.blit(image, rect.topleft)
+            else:
+                pygame.draw.rect(surface, S.SHELF_DARK, rect, border_radius=6)
+                pygame.draw.rect(surface, S.SHELF, rect, 4, border_radius=6)
             text = fonts["small"].render(label, True, S.ACCENT)
             surface.blit(text, (rect.centerx - text.get_width() // 2, rect.bottom - 26))
-        books = self.room_books()
-        for book in books:
+        for book in self.room_books():
             self.draw_book(surface, book, book.rect, book.rect.collidepoint(mouse))
-
-        pygame.draw.rect(surface, S.PAPER, CLUE_RECT, border_radius=4)
-        hint = ("Click a book to pick it up." if books
-                else "You've taken everything from this room.")
-        draw_wrapped(surface, f"{self.description}\n{hint}", fonts["body"], S.INK,
-                     CLUE_RECT.inflate(-30, -24))
