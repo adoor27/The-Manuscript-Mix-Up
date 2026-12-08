@@ -1,18 +1,19 @@
 {
   "type": "collect",
+  "background": "archive.png",
   "room_name": "The Archive",
   "intro": "Filing cabinets and the smell of old ink. A few books are out of place here.",
   "description": "Cabinets lean against the walls, thick with dust. Someone left two books where they don't belong.",
   "furniture": [
-    {"label": "Filing cabinet", "rect": [80, 115, 320, 185]},
-    {"label": "Workbench",      "rect": [600, 115, 320, 185]}
+    {"label": "Filing cabinet", "rect": [80, 150, 320, 185], "image": "filing_cabinet.png"},
+    {"label": "Workbench",      "rect": [600, 150, 320, 185], "image": "workbench.png"}
   ],
   "books": [
-    {"id": "b5", "title": "Odds and Ends, Vol. 3", "color": [84, 58, 98], "slot": "miscellany",
-     "pos": [185, 130],
-     "clue": "I belong nowhere in particular, so the shelf that takes a bit of everything must be mine."},
-    {"id": "b4", "title": "How to Mend a Clock", "color": [96, 76, 40], "slot": "manual",
-     "pos": [705, 130],
-     "clue": "Follow my steps in order and nothing will break."}
+    {"id": "b5", "title": "The Girl and the Stork", "color": [84, 58, 98], "slot": "mosaic",
+     "pos": [185, 165],
+     "clue": "A story about a girl's adventure through various lands and covering a wide variety of experiences."},
+    {"id": "b4", "title": "Crossing a River: Do's and Don't's", "color": [96, 76, 40], "slot": "manual",
+     "pos": [705, 165],
+     "clue": "This book appears to be about a frog and a scorpion trying to cross a river. The author explains how to avoid the danger from the scorpion."}
   ]
 }

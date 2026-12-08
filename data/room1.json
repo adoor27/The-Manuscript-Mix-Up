@@ -1,12 +1,14 @@
 {
   "type": "shelving",
+  "background": "reading_room.png",
+  "slot_image": "shelf_slot.png",
   "room_name": "The Reading Room",
   "intro": "The shelves are bare. Find the missing books, then shelve each one where it belongs.",
   "slots": [
     {"id": "mystery",    "label": "Mystery"},
     {"id": "myth",       "label": "Myth"},
-    {"id": "memoir",     "label": "Memoir"},
+    {"id": "manifesto",     "label": "Manifesto"},
     {"id": "manual",     "label": "Manual"},
-    {"id": "miscellany", "label": "Miscellany"}
+    {"id": "mosaic", "label": "Mosaic"}
   ]
 }
