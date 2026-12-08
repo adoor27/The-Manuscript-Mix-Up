@@ -12,14 +12,14 @@ def wrap_text(text, font, max_width):
     lines = []
     for paragraph in text.split("\n"):
         line = ""
-        for word in paragraph.split("\n"):
+        for word in paragraph.split(" "):
             test = f"{line} {word}".strip()
             if font.size(test)[0] <= max_width:
                 line = test
             else:
                 if line:
                     lines.append(line)
-                line(word)
+                line = word
         lines.append(line)
     return lines
 
