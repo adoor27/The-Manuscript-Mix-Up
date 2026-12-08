@@ -6,7 +6,6 @@ import pygame
 import settings as S
 
 from scenes.base import Scene
-from scenes.library import RoomScene
 from ui.button import Button
 from ui.text import load_font
 
@@ -38,7 +37,7 @@ class TitleScreen(Scene):
         return spines
  
     def start(self):
-        self.game.start_game()
+        self.game.show_intro()
  
     def quit(self):
         self.game.running = False

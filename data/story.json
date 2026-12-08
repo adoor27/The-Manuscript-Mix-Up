@@ -1,0 +1,22 @@
+{
+  "intro": {
+    "heading": "A Letter Left Behind",
+    "italic": true,
+    "paragraphs": [
+      "To my dearest assistant,",
+      "If you are reading this, then I am gone, and the library has gone a little mad without me. Overnight, some books slipped from their shelves and wandered off into the various corners of the building.",
+      "I have hidden them in the Archive and the Rare Books Room. Each one carries a clue about where it belongs. Gather them up, carry them back to the Reading Room, and shelve them properly.",
+      "Yours ,\nThe Head Librarian"
+    ]
+  },
+  "ending": {
+    "heading": "Every Book Is Home",
+    "italic": false,
+    "paragraphs": [
+      "The final book slides into place, and the shelves shudder, then swing open like a door.",
+      "Behind them lies a small study, warm with lamplight, and there at the desk sits the Head Librarian, pen in hand.",
+      "\u201cTook you long enough,\u201d she says with a smile. \u201cI only vanished to see whether you could figure out the mystery. Every library needs a keeper with sharp wit.\u201d",
+      "She slides a heavy brass key across the desk. \u201cBrilliant job!\u201d"
+    ]
+  }
+}

@@ -157,10 +157,6 @@ class RoomScene(Scene):
     # ---------- events / update ----------
     def handle_event(self, event):
         """Handle input shared by all rooms. Returns True if the event was used."""
-        if self.game.won:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                self.game.start_game()  # play again
-            return True
         rooms = self.game.rooms
         if event.type == pygame.KEYDOWN:
             if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(rooms):
@@ -315,15 +311,6 @@ class RoomScene(Scene):
         elif self.overlay == "inventory":
             self.draw_inventory_screen(surface)
 
-        if self.game.won:
-            self.dim(surface)
-            for text, font, color, y in [
-                ("Every book is home.", fonts["title"], S.ACCENT, 290),
-                ("Press R to play again or ESC to quit.", fonts["body"], S.PAPER, 350),
-            ]:
-                img = font.render(text, True, color)
-                surface.blit(img, (S.WIDTH // 2 - img.get_width() // 2, y))
-
 
 class ShelvingRoom(RoomScene):
     """The Reading Room: hold a book from your inventory, click a shelf, then press Check."""
@@ -381,7 +368,7 @@ class ShelvingRoom(RoomScene):
         else:
             correct = sum(b.placed_in == b.correct_slot for b in books)
             if correct == len(books):
-                self.game.won = True
+                self.game.finish()
             else:
                 self.say(f"{correct} of {len(books)} books are in the right place. "
                          "Keep trying.", S.ACCENT, 4.5)

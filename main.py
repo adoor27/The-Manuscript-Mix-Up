@@ -6,6 +6,7 @@ import pygame
 
 import settings as S
 from scenes.library import CollectRoom, ShelvingRoom
+from scenes.story import StoryScene
 from scenes.title import TitleScreen
 from ui.text import load_font
 
@@ -21,6 +22,7 @@ class Game:
             "body": load_font(22),
             "small": load_font(18),
         }
+        self.story = json.loads((S.DATA_DIR / "story.json").read_text(encoding="utf-8"))
         self.running = True
         self.scene = None
         self.rooms = []
@@ -32,6 +34,22 @@ class Game:
     def change_scene(self, scene):
         """Swap the active scene (title screen, rooms, ending)."""
         self.scene = scene
+
+    def show_intro(self):
+        """After Start: the letter on parchment, then the first room."""
+        self.change_scene(StoryScene(self, self.story["intro"], [("Begin", self.start_game)]))
+
+    def finish(self):
+        """Every book is shelved correctly: show the ending."""
+        self.won = True
+        self.change_scene(StoryScene(self, self.story["ending"],
+                                     [("Back to Title", self.to_title), ("Quit", self.quit)]))
+
+    def to_title(self):
+        self.change_scene(TitleScreen(self))
+
+    def quit(self):
+        self.running = False
 
     def start_game(self):
         """Build every room fresh (this also creates the books) and enter the first one."""
