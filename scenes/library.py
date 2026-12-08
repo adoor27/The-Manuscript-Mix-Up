@@ -8,11 +8,12 @@ import pygame
 import settings as S
 from scenes.base import Scene
 from ui.button import Button
-from ui.text import draw_wrapped, load_font
+from ui.text import draw_wrapped, load_font, wrap_text
 
 GAP = 20
 SHELF_Y, SLOT_H = 130, 210                   # Reading Room shelf slots
-ROOM_BOOK_W, ROOM_BOOK_H = 110, 130          # books lying around in a collect room
+ROOM_BOOK_W, ROOM_BOOK_H = 110, 130          # footprint of a book spot in a collect room
+SPINE_W = 70                                 # books in rooms show their spine, this wide
 DIALOGUE_BOX = pygame.Rect(40, 490, S.WIDTH - 80, 190)
 
 _IMAGES = {}
@@ -74,6 +75,7 @@ class RoomScene(Scene):
         self.back_button = Button("Back", (S.WIDTH // 2, 590), small, size=(160, 40),
                                   on_click=lambda: self.set_overlay(None))
         self.big_font = load_font(56, bold=True)
+        self.spine_font = load_font(15)
 
     @property
     def menu_open(self):
@@ -186,6 +188,24 @@ class RoomScene(Scene):
         pygame.draw.rect(surface, S.ACCENT if highlight else S.INK, rect, 3, border_radius=6)
         draw_wrapped(surface, book.title, self.game.fonts["small"], S.PAPER,
                      rect.inflate(-20, -20), align="center")
+
+    def draw_spine(self, surface, book, rect, highlight=False):
+        """A book standing on a shelf: colored spine, gold bands, title written downward."""
+        pygame.draw.rect(surface, book.color, rect, border_radius=4)
+        pygame.draw.rect(surface, S.ACCENT if highlight else S.INK, rect, 3, border_radius=4)
+        for y in (rect.y + 12, rect.bottom - 13):
+            pygame.draw.line(surface, S.ACCENT, (rect.x + 5, y), (rect.right - 6, y), 2)
+        # write the title sideways, then turn it so it reads down the spine
+        font = self.spine_font
+        label = pygame.Surface((rect.h - 34, rect.w - 10), pygame.SRCALPHA)
+        lines = wrap_text(book.title, font, label.get_width())
+        y = (label.get_height() - len(lines) * font.get_linesize()) // 2
+        for line in lines:
+            img = font.render(line, True, S.PAPER)
+            label.blit(img, ((label.get_width() - img.get_width()) // 2, y))
+            y += font.get_linesize()
+        turned = pygame.transform.rotate(label, -90)
+        surface.blit(turned, turned.get_rect(center=rect.center))
 
     def draw_body(self, surface):
         """The stage: everything between the header and the dialogue box."""
@@ -419,7 +439,8 @@ class CollectRoom(RoomScene):
         for b in data["books"]:
             book = Book(b["id"], b["title"], tuple(b["color"]), b["slot"], b["clue"],
                         found_in=index)
-            book.rect = pygame.Rect(*b["pos"], ROOM_BOOK_W, ROOM_BOOK_H)
+            x, y = b["pos"]
+            book.rect = pygame.Rect(x + (ROOM_BOOK_W - SPINE_W) // 2, y, SPINE_W, ROOM_BOOK_H)
             game.books.append(book)
 
     def status_text(self):
@@ -456,4 +477,4 @@ class CollectRoom(RoomScene):
             text = fonts["small"].render(label, True, S.ACCENT)
             surface.blit(text, (rect.centerx - text.get_width() // 2, rect.bottom - 26))
         for book in self.room_books():
-            self.draw_book(surface, book, book.rect, book.rect.collidepoint(mouse))
+            self.draw_spine(surface, book, book.rect, book.rect.collidepoint(mouse))
