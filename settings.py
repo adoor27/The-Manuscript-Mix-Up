@@ -5,7 +5,7 @@ BASE_DIR = Path(__file__).parent
 DATA_DIR = BASE_DIR / "data"
 ASSETS_DIR = BASE_DIR / "assets"
 
-TITLE = "The Last Return"
+TITLE = "The Manuscript Mix-Up"
 WIDTH, HEIGHT = 1000, 700
 FPS = 60
 
