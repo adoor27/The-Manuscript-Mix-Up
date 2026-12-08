@@ -5,8 +5,8 @@
   "intro": "Filing cabinets and the smell of old ink. A few books are out of place here.",
   "description": "Cabinets lean against the walls, thick with dust. Someone left two books where they don't belong.",
   "furniture": [
-    {"label": "Filing cabinet", "rect": [80, 150, 320, 185], "image": "filing_cabinet.png"},
-    {"label": "Workbench",      "rect": [600, 150, 320, 185], "image": "workbench.png"}
+    {"label": "Filing cabinet", "rect": [80, 150, 320, 185], "image": "filing_cabinet.png", "shelf": [110, 210]},
+    {"label": "Workbench",      "rect": [600, 150, 320, 185], "image": "workbench.png", "shelf": [90, 230]}
   ],
   "books": [
     {"id": "b5", "title": "The Girl and the Stork", "color": [84, 58, 98], "slot": "mosaic",

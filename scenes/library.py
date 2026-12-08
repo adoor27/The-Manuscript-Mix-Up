@@ -1,6 +1,7 @@
 """Rooms: ShelvingRoom (the Reading Room) and CollectRoom (rooms where books are found)."""
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 
 import pygame
@@ -8,12 +9,14 @@ import pygame
 import settings as S
 from scenes.base import Scene
 from ui.button import Button
-from ui.text import draw_wrapped, load_font, wrap_text
+from ui.text import draw_wrapped, load_font
 
 GAP = 20
 SHELF_Y, SLOT_H = 130, 210                   # Reading Room shelf slots
 ROOM_BOOK_W, ROOM_BOOK_H = 110, 130          # footprint of a book spot in a collect room
-SPINE_W = 70                                 # books in rooms show their spine, this wide
+SPINE_W = 40                                 # books in rooms show their spine, this wide
+FILLER_COLORS = [tuple(int(v * 0.65) for v in c) for c in
+                 [(110, 44, 56), (38, 82, 104), (64, 92, 60), (96, 76, 40), (84, 58, 98)]]
 DIALOGUE_BOX = pygame.Rect(40, 490, S.WIDTH - 80, 190)
 
 _IMAGES = {}
@@ -54,6 +57,22 @@ class Slot:
     book: Book | None = None
 
 
+def make_fillers(rng, x0, x1, baseline, gap0, gap1):
+    """Plain background books filling [x0, x1] except the gap [gap0, gap1] left for the real book.
+    Returns (x, y, width, height, color) tuples, all standing on the baseline."""
+    spines = []
+    for lo, hi in ((x0, gap0), (gap1, x1)):
+        x = lo
+        while x < hi - 10:
+            w = min(rng.randint(18, 30), hi - x)
+            if hi - (x + w) < 10:
+                w = hi - x                      # absorb a leftover sliver
+            h = rng.randint(92, 122)
+            spines.append((x, baseline - h, w, h, rng.choice(FILLER_COLORS)))
+            x += w + 1
+    return spines
+
+
 class RoomScene(Scene):
     """Shared by every room: header, dialogue box, Move and Inventory screens, win screen."""
 
@@ -75,7 +94,6 @@ class RoomScene(Scene):
         self.back_button = Button("Back", (S.WIDTH // 2, 590), small, size=(160, 40),
                                   on_click=lambda: self.set_overlay(None))
         self.big_font = load_font(56, bold=True)
-        self.spine_font = load_font(15)
 
     @property
     def menu_open(self):
@@ -190,22 +208,11 @@ class RoomScene(Scene):
                      rect.inflate(-20, -20), align="center")
 
     def draw_spine(self, surface, book, rect, highlight=False):
-        """A book standing on a shelf: colored spine, gold bands, title written downward."""
+        """A book you can pick up, standing on a shelf. Its gold bands set it apart from fillers."""
         pygame.draw.rect(surface, book.color, rect, border_radius=4)
         pygame.draw.rect(surface, S.ACCENT if highlight else S.INK, rect, 3, border_radius=4)
         for y in (rect.y + 12, rect.bottom - 13):
             pygame.draw.line(surface, S.ACCENT, (rect.x + 5, y), (rect.right - 6, y), 2)
-        # write the title sideways, then turn it so it reads down the spine
-        font = self.spine_font
-        label = pygame.Surface((rect.h - 34, rect.w - 10), pygame.SRCALPHA)
-        lines = wrap_text(book.title, font, label.get_width())
-        y = (label.get_height() - len(lines) * font.get_linesize()) // 2
-        for line in lines:
-            img = font.render(line, True, S.PAPER)
-            label.blit(img, ((label.get_width() - img.get_width()) // 2, y))
-            y += font.get_linesize()
-        turned = pygame.transform.rotate(label, -90)
-        surface.blit(turned, turned.get_rect(center=rect.center))
 
     def draw_body(self, surface):
         """The stage: everything between the header and the dialogue box."""
@@ -442,6 +449,19 @@ class CollectRoom(RoomScene):
             x, y = b["pos"]
             book.rect = pygame.Rect(x + (ROOM_BOOK_W - SPINE_W) // 2, y, SPINE_W, ROOM_BOOK_H)
             game.books.append(book)
+        # filler books on each piece of furniture that has a "shelf" range
+        by_id = {bk.id: bk for bk in game.books}
+        self.fillers = []
+        for i, f in enumerate(data["furniture"]):
+            fx, fy, fw, fh = f["rect"]
+            for b in data["books"]:
+                cx, cy = b["pos"][0] + ROOM_BOOK_W // 2, b["pos"][1] + ROOM_BOOK_H // 2
+                if "shelf" in f and fx <= cx < fx + fw and fy <= cy < fy + fh:
+                    grab = by_id[b["id"]].rect
+                    for x, y, w, h, color in make_fillers(random.Random(index * 31 + i),
+                                                          fx + f["shelf"][0], fx + f["shelf"][1],
+                                                          grab.bottom, grab.x - 2, grab.right + 2):
+                        self.fillers.append((pygame.Rect(x, y, w, h), color))
 
     def status_text(self):
         n = len(self.room_books())
@@ -451,7 +471,11 @@ class CollectRoom(RoomScene):
         return [b for b in self.game.books if b.state == "room" and b.found_in == self.index]
 
     def dialogue(self):
-        hint = ("Click a book to pick it up." if self.room_books()
+        mouse = pygame.mouse.get_pos()
+        for book in self.room_books():
+            if book.rect.collidepoint(mouse):
+                return book.title, "Click to pick it up.", S.PAPER
+        hint = ("Click a book with gold bands to pick it up." if self.room_books()
                 else "You've taken everything from this room.")
         return "", f"{self.description}\n{hint}", S.PAPER
 
@@ -464,6 +488,9 @@ class CollectRoom(RoomScene):
                     book.state = "inventory"
                     self.say(f"You picked up \u201c{book.title}\u201d.", S.GOOD)
                     return True
+            if any(rect.collidepoint(event.pos) for rect, _ in self.fillers):
+                self.say("That's not one of the missing books.")
+                return True
         return False
 
     def draw_body(self, surface):
@@ -476,5 +503,10 @@ class CollectRoom(RoomScene):
                 pygame.draw.rect(surface, S.SHELF, rect, 4, border_radius=6)
             text = fonts["small"].render(label, True, S.ACCENT)
             surface.blit(text, (rect.centerx - text.get_width() // 2, rect.bottom - 26))
+        for rect, color in self.fillers:
+            pygame.draw.rect(surface, color, rect, border_radius=3)
+            pygame.draw.rect(surface, S.INK, rect, 2, border_radius=3)
+            light = tuple(min(255, int(v * 1.4)) for v in color)
+            pygame.draw.line(surface, light, (rect.x + 4, rect.y + 6), (rect.x + 4, rect.bottom - 6), 1)
         for book in self.room_books():
             self.draw_spine(surface, book, book.rect, book.rect.collidepoint(mouse))

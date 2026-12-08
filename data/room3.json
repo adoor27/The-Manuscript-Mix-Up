@@ -5,9 +5,9 @@
   "intro": "Empty display cases glint in the dim light. Three books have been left out.",
   "description": "Soft light falls on cases that should be locked. Three books are sitting out in the open.",
   "furniture": [
-    {"label": "Reading lectern", "rect": [60, 150, 260, 185], "image": "reading_lectern.png"},
-    {"label": "Glass case",      "rect": [370, 150, 260, 185], "image": "glass_case.png"},
-    {"label": "Display stand",   "rect": [680, 150, 260, 185], "image": "display_stand.png"}
+    {"label": "Reading lectern", "rect": [60, 150, 260, 185], "image": "reading_lectern.png", "shelf": [44, 216]},
+    {"label": "Glass case",      "rect": [370, 150, 260, 185], "image": "glass_case.png", "shelf": [20, 240]},
+    {"label": "Display stand",   "rect": [680, 150, 260, 185], "image": "display_stand.png", "shelf": [52, 208]}
   ],
   "books": [
     {"id": "b1", "title": "The Bears of the Forest", "color": [110, 44, 56], "slot": "mystery",
