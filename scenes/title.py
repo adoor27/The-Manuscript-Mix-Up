@@ -6,7 +6,7 @@ import pygame
 import settings as S
 
 from scenes.base import Scene
-from scenes.library import LibraryScene
+from scenes.library import RoomScene
 from ui.button import Button
 from ui.text import load_font
 
@@ -38,7 +38,7 @@ class TitleScreen(Scene):
         return spines
  
     def start(self):
-        self.game.change_scene(LibraryScene(self.game, S.DATA_DIR / "room1.json"))
+        self.game.start_game()
  
     def quit(self):
         self.game.running = False
